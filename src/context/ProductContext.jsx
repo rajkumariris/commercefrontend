@@ -4,6 +4,7 @@ import {
   createSellerProduct,
   deleteSellerProduct,
   fetchSellerProducts,
+  fromBackendProduct,
   updateSellerProduct,
 } from '../services/productApi';
 
@@ -17,7 +18,7 @@ function loadInitialProducts() {
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed)) {
-        return parsed;
+        return parsed.map(fromBackendProduct);
       }
     }
   } catch (err) {
@@ -60,8 +61,8 @@ export function ProductProvider({ children }) {
     }
   }, [products]);
 
-  const addProduct = async (productData) => {
-    const created = await createSellerProduct(productData);
+  const addProduct = async (productData, imageFile = null) => {
+    const created = await createSellerProduct(productData, imageFile);
     const now = new Date().toISOString();
     const normalized = {
       ...productData,

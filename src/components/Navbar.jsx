@@ -4,16 +4,20 @@ import {
   Store,
   LayoutDashboard,
   ShoppingBag,
+  ShoppingCart,
+  MapPin,
   UserCircle,
   LogOut,
   LogIn,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, isSeller, logout } = useAuth();
+  const { totalCount, setIsCartOpen } = useCart();
 
   const isStorefront = location.pathname.startsWith('/store');
 
@@ -65,8 +69,30 @@ export default function Navbar() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="relative inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-[#232F3E] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:border-[#FF9900]"
+            aria-label="Open shopping cart"
+          >
+            <ShoppingCart className="h-4 w-4 text-[#FF9900]" />
+            <span className="hidden sm:inline">Cart</span>
+            <span className="rounded-full bg-[#FF9900] px-1.5 py-0.2 text-[11px] font-extrabold text-[#131921]">
+              {totalCount}
+            </span>
+          </button>
+
           {isAuthenticated ? (
             <>
+              <Link
+                to="/addresses"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-[#232F3E]"
+                title="Saved delivery addresses"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#FF9900]" />
+                <span className="hidden lg:inline">Addresses</span>
+              </Link>
+
               {isSeller ? (
                 <Link
                   to="/seller/create"

@@ -25,7 +25,9 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const auth = await login({ email: email.trim(), password });
-      if (auth.isSeller) {
+      if (from === '/store') {
+        navigate('/store', { replace: true });
+      } else if (auth.isSeller) {
         navigate(from, { replace: true });
       } else {
         navigate('/become-seller', { replace: true });

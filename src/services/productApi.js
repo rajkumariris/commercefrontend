@@ -1,7 +1,23 @@
 import { getAuthToken } from './authApi';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const BACKEND_ORIGIN = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 const SELLER_PRODUCTS_URL = `${API_BASE}/api/v1/seller/products`;
+const STORE_PRODUCTS_URL = `${API_BASE}/api/v1/store/products`;
+
+export function resolveImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  if (normalizedPath.startsWith('/api/')) {
+    return `${API_BASE}${normalizedPath}`;
+  }
+  return `${BACKEND_ORIGIN}${normalizedPath}`;
+}
 
 function buildHeaders(extra = {}) {
   const headers = { ...extra };
@@ -33,6 +49,7 @@ export function fromBackendProduct(item) {
   if (!item || typeof item !== 'object') return item;
   const rawStatus = String(item.status || 'ACTIVE').toUpperCase();
   const uiStatus = rawStatus === 'DRAFT' ? 'Draft' : 'Active';
+  const rawImg = item.imageUrl || item.image || item.imagePath || item.thumbnailUrl || '';
 
   return {
     ...item,
@@ -41,6 +58,7 @@ export function fromBackendProduct(item) {
     stock: item.stock ?? item.stockQuantity ?? 0,
     stockQuantity: item.stockQuantity ?? item.stock ?? 0,
     currency: item.currency || 'USD',
+    imageUrl: resolveImageUrl(rawImg),
     status: uiStatus,
     brand: item.brand || 'Seller Brand',
     condition: item.condition || 'New',
@@ -99,18 +117,27 @@ async function parseResponse(res) {
   return data;
 }
 
-export async function createSellerProduct(productPayload) {
+export async function createSellerProduct(productPayload, imageFile = null) {
   const token = getAuthToken();
   if (!token) {
     throw new Error('Authentication JWT is missing. Please log in as a Seller first.');
   }
 
   const dtoPayload = toBackendProductPayload(productPayload);
+  const formData = new FormData();
+  formData.append(
+    'product',
+    new Blob([JSON.stringify(dtoPayload)], { type: 'application/json' })
+  );
+  if (imageFile) {
+    formData.append('image', imageFile);
+  }
+
   const res = await fetch(SELLER_PRODUCTS_URL, {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: buildHeaders(),
     credentials: 'include',
-    body: JSON.stringify(dtoPayload),
+    body: formData,
   });
   const data = await parseResponse(res);
   return fromBackendProduct(data);
@@ -152,4 +179,21 @@ export async function deleteSellerProduct(id) {
     credentials: 'include',
   });
   return parseResponse(res);
+}
+
+export async function fetchStoreProducts() {
+  const res = await fetch(STORE_PRODUCTS_URL, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  });
+  const data = await parseResponse(res);
+  const list = Array.isArray(data)
+    ? data
+    : data && Array.isArray(data.content)
+    ? data.content
+    : data && Array.isArray(data.data)
+    ? data.data
+    : [];
+  return list.map(fromBackendProduct);
 }

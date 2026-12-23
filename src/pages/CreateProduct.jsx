@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -8,6 +8,8 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   Package,
+  Upload,
+  X,
 } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
 import {
@@ -81,12 +83,56 @@ function CreateProductForm({ id, existing }) {
   const [imageBroken, setImageBroken] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [imageMode, setImageMode] = useState('upload');
+  const [selectedImageFile, setSelectedImageFile] = useState(null);
+  const [localPreview, setLocalPreview] = useState('');
+  const [uploadedFileName, setUploadedFileName] = useState('');
+  const [uploadNotice, setUploadNotice] = useState('');
+  const fileInputRef = useRef(null);
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    if (field === 'imageUrl') setImageBroken(false);
+    if (field === 'imageUrl') {
+      setImageBroken(false);
+      setSelectedImageFile(null);
+      setLocalPreview('');
+      setUploadedFileName('');
+      setUploadNotice('');
+    }
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  };
+
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setUploadNotice('Please select a valid image file (PNG, JPG, WebP, GIF).');
+      return;
+    }
+
+    setUploadNotice('');
+    setSelectedImageFile(file);
+    setUploadedFileName(file.name);
+    setImageBroken(false);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLocalPreview(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearSelectedImage = () => {
+    setSelectedImageFile(null);
+    setLocalPreview('');
+    setUploadedFileName('');
+    setUploadNotice('');
+    setForm((prev) => ({ ...prev, imageUrl: '' }));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
@@ -182,7 +228,7 @@ function CreateProductForm({ id, existing }) {
       if (isEdit) {
         await updateProduct(id, payload);
       } else {
-        await addProduct(payload);
+        await addProduct(payload, selectedImageFile);
       }
       navigate('/seller/inventory');
     } catch (err) {
@@ -454,44 +500,149 @@ function CreateProductForm({ id, existing }) {
             </h2>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Main Image URL
-              </label>
-              <div className="relative">
-                <ImageIcon className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                <input
-                  type="url"
-                  value={form.imageUrl}
-                  onChange={(e) => handleChange('imageUrl', e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-[#FF9900] focus:outline-none focus:ring-2 focus:ring-[#FF9900]/20"
-                />
-              </div>
-              {errors.imageUrl && (
-                <p className="mt-1 text-xs text-rose-600">{errors.imageUrl}</p>
-              )}
-
-              <div className="mt-2">
-                <span className="text-[11px] font-medium text-slate-500">
-                  Quick sample images:
-                </span>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {SAMPLE_IMAGES.map((sample) => (
-                    <button
-                      key={sample.label}
-                      type="button"
-                      onClick={() => handleChange('imageUrl', sample.url)}
-                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
-                        form.imageUrl === sample.url
-                          ? 'border-[#FF9900] bg-amber-50 text-amber-900'
-                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      {sample.label}
-                    </button>
-                  ))}
+              <div className="mb-2 flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Product Image
+                </label>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setImageMode('upload')}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      imageMode === 'upload'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Upload from Device
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageMode('url')}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      imageMode === 'url'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    Image URL
+                  </button>
                 </div>
               </div>
+
+              {imageMode === 'upload' ? (
+                <div className="space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                    className="hidden"
+                  />
+
+                  {!localPreview && !form.imageUrl ? (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleFileSelect(e.dataTransfer.files?.[0]);
+                      }}
+                      className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-7 text-center transition hover:border-[#FF9900] hover:bg-amber-50/40"
+                    >
+                      <Upload className="h-7 w-7 text-slate-400 mb-2" />
+                      <span className="text-sm font-semibold text-slate-700">
+                        Click to upload or drag & drop an image
+                      </span>
+                      <span className="mt-1 text-xs text-slate-500">
+                        PNG, JPG, WebP from your computer
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={localPreview || form.imageUrl}
+                          alt="Selected preview"
+                          className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover bg-white"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-slate-800">
+                            {uploadedFileName || 'Uploaded Product Image'}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {selectedImageFile
+                              ? `${(selectedImageFile.size / 1024).toFixed(1)} KB · Will upload with product`
+                              : 'Ready to publish'}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Change
+                        </button>
+                        <button
+                          type="button"
+                          onClick={clearSelectedImage}
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                          title="Remove image"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {uploadNotice && (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      {uploadNotice}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <ImageIcon className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <input
+                      type="url"
+                      value={form.imageUrl}
+                      onChange={(e) => handleChange('imageUrl', e.target.value)}
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-[#FF9900] focus:outline-none focus:ring-2 focus:ring-[#FF9900]/20"
+                    />
+                  </div>
+                  {errors.imageUrl && (
+                    <p className="mt-1 text-xs text-rose-600">{errors.imageUrl}</p>
+                  )}
+
+                  <div className="mt-2">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      Quick sample images:
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {SAMPLE_IMAGES.map((sample) => (
+                        <button
+                          key={sample.label}
+                          type="button"
+                          onClick={() => handleChange('imageUrl', sample.url)}
+                          className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                            form.imageUrl === sample.url
+                              ? 'border-[#FF9900] bg-amber-50 text-amber-900'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {sample.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div>
@@ -611,9 +762,9 @@ function CreateProductForm({ id, existing }) {
 
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="flex h-52 items-center justify-center bg-slate-50 p-4">
-                {form.imageUrl && !imageBroken ? (
+                {(localPreview || form.imageUrl) && !imageBroken ? (
                   <img
-                    src={form.imageUrl}
+                    src={localPreview || form.imageUrl}
                     alt={form.title || 'Preview'}
                     onError={() => setImageBroken(true)}
                     className="max-h-44 w-full object-contain"

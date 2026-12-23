@@ -136,11 +136,17 @@ export default function SellerOverview() {
                 className="flex flex-col justify-between gap-3 px-6 py-3.5 sm:flex-row sm:items-center hover:bg-slate-50/70"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <img
-                    src={item.imageUrl || 'https://via.placeholder.com/64?text=No+Img'}
-                    alt={item.title}
-                    className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover bg-slate-50"
-                  />
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover bg-slate-50"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400">
+                      <Package className="h-5 w-5" />
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <Link
                       to={`/seller/edit/${item.id}`}
